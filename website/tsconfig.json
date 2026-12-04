@@ -10,6 +10,9 @@
     "target": "es2020",
     "module": "esnext",
     "moduleResolution": "bundler",
-    "erasableSyntaxOnly": true
+    "erasableSyntaxOnly": true,
+    "paths": {
+      "@tai-kun/blume-integrations": ["../packages/blume-integrations/src/index.ts"]
+    }
   }
 }
