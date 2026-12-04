@@ -1,6 +1,7 @@
 ---
 import data from "blume:data";
-import { type RedirectPathProps, getRedirectPaths } from "./redirect-paths.js";
+import { getRedirectPaths } from "./redirect-paths.js";
+import type { RedirectPathProps } from "./redirect-paths.js";
 
 /**
  * デフォルトロケールのプレフィックス付き URL ごとに、プレフィックスなしの URL へ転送するページを生成します。
@@ -9,8 +10,8 @@ export function getStaticPaths() {
   return getRedirectPaths(data, import.meta.env?.BASE_URL);
 }
 
+// oxlint-disable-next-line no-undef -- Astro コンポーネントのグローバル変数です。
 const { targets } = Astro.props as RedirectPathProps;
-// 転送先はデフォルトロケールの正規 URL だけです。
 const target = targets[0];
 ---
 
@@ -20,7 +21,6 @@ const target = targets[0];
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark light">
     <style is:inline>
-      /* 転送が完了するまでの一瞬だけ内容が表示されるのを防ぎます。 */
       body {
         animation: show-content 1s step-end;
       }
@@ -37,7 +37,6 @@ const target = targets[0];
     </style>
     <noscript>
       <style is:inline>
-        /* JavaScript が動かない場合は転送できないため、最初から内容を表示します。 */
         body {
           animation: none;
           visibility: visible;
@@ -48,6 +47,7 @@ const target = targets[0];
       target && (
         <script is:inline define:vars={{ href: target.href }}>
           window.location.replace(
+            // oxlint-disable-next-line no-undef -- Astro の define:vars で注入される変数です。
             href + window.location.search + window.location.hash,
           );
         </script>

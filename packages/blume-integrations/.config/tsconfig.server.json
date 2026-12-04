@@ -1,14 +1,13 @@
 {
   "extends": ["@tsconfig/node24", "@tsconfig/strictest"],
-  "include": ["./global.d.ts", "../tests/**/*.server.test.ts"],
+  "include": ["./global.d.ts", "../src/types/**/*.d.ts", "../tests/**/*.server.test.ts"],
   "compilerOptions": {
-    "types": ["node", "vite/client"],
-    "lib": ["ESNext"],
-    "jsx": "preserve",
+    "types": ["node", "vite-plus/client"],
+    "lib": ["ES2020"],
     "noEmit": true,
     "target": "es2020",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "erasableSyntaxOnly": true
   }
 }

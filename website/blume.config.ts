@@ -1,32 +1,49 @@
-import { routeByBrowserLanguage, typeTableDetailsIds } from "@tai-kun/blume-integrations";
+import { typeTableDetailsIds, routeByBrowserLanguage } from "@tai-kun/blume-integrations";
 import { defineConfig } from "blume";
 import { filesystem, githubReleases } from "blume/sources";
 
-const PROJET_NAME = "tai-kun's Blume Integrations";
+const PROJECT_NAME = "tai-kun's Blume Integrations";
 const GITHUB_REPO = "blume-integrations";
 const GITHUB_OWNER = "tai-kun";
 
 export default defineConfig({
-  integrations: [routeByBrowserLanguage(), typeTableDetailsIds()],
+  integrations: [typeTableDetailsIds(), routeByBrowserLanguage()],
+
+  title: PROJECT_NAME,
+  description: `Documentation for ${PROJECT_NAME}`,
+
+  github: {
+    repo: GITHUB_REPO,
+    owner: GITHUB_OWNER,
+  },
 
   content: {
     sources: [
-      filesystem({
-        root: "content",
-      }),
+      filesystem(),
       githubReleases({
-        prefix: "changelog",
-        owner: GITHUB_OWNER,
         repo: GITHUB_REPO,
+        owner: GITHUB_OWNER,
+        prefix: "changelog",
       }),
     ],
   },
-
-  title: PROJET_NAME,
-  description: `Documentation for ${PROJET_NAME}`,
   deployment: {
-    site: `https://${GITHUB_OWNER}.github.io`,
     base: `/${GITHUB_REPO}`,
+    site: `https://${GITHUB_OWNER}.github.io`,
+  },
+
+  i18n: {
+    locales: [
+      {
+        code: "ja",
+        label: "日本語",
+      },
+      {
+        code: "en",
+        label: "English",
+      },
+    ],
+    defaultLocale: "ja",
   },
   navigation: {
     repo: `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}`,
@@ -46,12 +63,5 @@ export default defineConfig({
         },
       },
     ],
-  },
-  i18n: {
-    locales: [
-      { code: "ja", label: "日本語" },
-      { code: "en", label: "English" },
-    ],
-    defaultLocale: "ja",
   },
 });
