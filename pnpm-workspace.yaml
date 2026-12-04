@@ -31,7 +31,7 @@ catalog:
 overrides:
   "@astrojs/check>chokidar": 4.0.1
   "@pierre/theme": 1.0.3
-  "@types/node@22>undici-types": 6.29.1
+  "@types/node": 24.19.4
   "@vercel/functions": 3.7.6
   "@vercel/routing-utils": 6.4.0
   cross-spawn: 7.1.0
