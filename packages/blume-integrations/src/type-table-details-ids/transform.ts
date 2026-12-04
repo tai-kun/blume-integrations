@@ -1,107 +1,44 @@
 import {
-  decodeHtmlEntities,
-  escapeAttribute,
-  escapeRegExp,
-  findClosingTag,
-  findTagEnd,
-  getAttribute,
-  hasClass,
-  isRawTextElement,
   readTag,
+  hasClass,
+  findTagEnd,
+  escapeRegExp,
+  getAttribute,
+  findClosingTag,
+  escapeAttribute,
+  isRawTextElement,
+  decodeHtmlEntities,
 } from "../internal/html.js";
 
-/**
- * TypeTable の details 要素を識別するためのクラスです。
- *
- * Blume の TypeTable は、1 行ごとの details 要素に `group/tt` を付けます。
- */
+// Blume の TypeTable は 1 行ごとの details 要素に `group/tt` クラスを付与します。
 const TYPE_TABLE_DETAILS_CLASS = "group/tt";
 
 /**
- * プロパティ名を包むリンクに付けるクラスです。
- *
- * 利用者が追加のスタイルを当てやすいように、固有のクラス名を付けています。
+ * プロパティ名を包むリンクに付けるクラス名です。
  */
 export const TYPE_TABLE_DETAILS_LINK_CLASS = "blume-type-table-details-link";
 
-/**
- * `summary` 要素の中身と位置です。
- */
 interface Summary {
-  /**
-   * `summary` 要素の中身です。
-   */
   content: string;
-
-  /**
-   * `summary` 要素の中身の開始位置です。
-   */
-  contentStart: number;
-
-  /**
-   * `summary` 要素の中身の終了位置です。
-   */
   contentEnd: number;
-
-  /**
-   * 終了タグを含む `summary` 要素の終了位置です。
-   */
+  contentStart: number;
   end: number;
 }
 
-/**
- * `summary` 要素の中のセルです。
- */
 interface Cell {
-  /**
-   * 開始タグの属性部分です。
-   */
   attributes: string;
-
-  /**
-   * 開始タグと終了タグの間の中身です。
-   */
   content: string;
-
-  /**
-   * セルの終了位置です。
-   */
   end: number;
-
-  /**
-   * セルの開始位置です。
-   */
   start: number;
-
-  /**
-   * タグ名です。
-   */
   tag: string;
 }
 
-/**
- * `type` の先頭に書かれた id のマーカーです。
- */
 interface Marker {
-  /**
-   * デコード前の id です。
-   */
   id: string;
-
-  /**
-   * マーカー全体の長さです。
-   */
   length: number;
-
-  /**
-   * `type` から取り除く文字列です。
-   */
   text: string;
 }
 
-/**
- * `summary` 要素を探します。
- */
 const findSummary = (detailsHtml: string): Summary | undefined => {
   const openTag = /<summary\b[^>]*>/i.exec(detailsHtml);
   if (openTag?.index === undefined) {
@@ -115,18 +52,13 @@ const findSummary = (detailsHtml: string): Summary | undefined => {
   }
 
   return {
-    content: detailsHtml.slice(contentStart, closingTag.start),
-    contentStart,
-    contentEnd: closingTag.start,
     end: closingTag.end,
+    content: detailsHtml.slice(contentStart, closingTag.start),
+    contentEnd: closingTag.start,
+    contentStart,
   };
 };
 
-/**
- * 1 列目のプロパティ名のセルを探します。
- *
- * プロパティ名は常に `code` 要素です。
- */
 const findNameCell = (summary: string): Cell | undefined => {
   const match = /<code\b([^>]*)>([\s\S]*?)<\/code>/i.exec(summary);
   if (match?.index === undefined || match[1] === undefined || match[2] === undefined) {
@@ -134,19 +66,14 @@ const findNameCell = (summary: string): Cell | undefined => {
   }
 
   return {
-    attributes: match[1],
-    content: match[2],
     end: match.index + match[0].length,
-    start: match.index,
     tag: "code",
+    start: match.index,
+    content: match[2],
+    attributes: match[1],
   };
 };
 
-/**
- * 2 列目の `type` のセルを探します。
- *
- * `type` は `code` 要素、または `typeDescriptionLink` がある場合は `a` 要素です。
- */
 const findTypeCell = (summary: string, from: number): Cell | undefined => {
   const match = /<(code|a)\b([^>]*)>([\s\S]*?)<\/\1>/i.exec(summary.slice(from));
   if (
@@ -159,17 +86,14 @@ const findTypeCell = (summary: string, from: number): Cell | undefined => {
   }
 
   return {
-    attributes: match[2],
-    content: match[3],
     end: from + match.index + match[0].length,
-    start: from + match.index,
     tag: match[1],
+    start: from + match.index,
+    content: match[3],
+    attributes: match[2],
   };
 };
 
-/**
- * `type` の先頭の `[#id]` マーカーを探します。
- */
 const findMarker = (typeContent: string): Marker | undefined => {
   const match = /^\s*\[#([^\]\s]+)\]\s*/.exec(typeContent);
   if (match?.[1] === undefined) {
@@ -178,16 +102,11 @@ const findMarker = (typeContent: string): Marker | undefined => {
 
   return {
     id: match[1],
-    length: match[0].length,
     text: `[#${match[1]}]`,
+    length: match[0].length,
   };
 };
 
-/**
- * プロパティ名を details 要素の id へのリンクで囲みます。
- *
- * 前後の空白はリンクの外に残します。
- */
 const linkPropertyName = (name: string, id: string): string => {
   const label = name.trim();
   if (label === "") {
@@ -200,20 +119,13 @@ const linkPropertyName = (name: string, id: string): string => {
   return `${leading}<a class="${TYPE_TABLE_DETAILS_LINK_CLASS}" href="${escapeAttribute(`#${id}`)}">${label}</a>${trailing}`;
 };
 
-/**
- * 展開後の Type 行にも同じマーカーが表示されるため、`code` 要素の先頭からも取り除きます。
- */
 const removeMarkerFromBody = (body: string, marker: string): string => {
   const pattern = new RegExp(`(<(?:code|a)\\b[^>]*>\\s*)${escapeRegExp(marker)}\\s*`, "gi");
+
+  // oxlint-disable-next-line unicorn/prefer-string-replace-all -- ES2020 ターゲットのため replace を使用します。
   return body.replace(pattern, "$1");
 };
 
-/**
- * details 要素に id 属性を付け、type の先頭の `[#id]` を取り除いた HTML を返します。
- *
- * プロパティ名は、details 要素の id へのリンクで囲みます。
- * マーカーがない場合は元の HTML をそのまま返します。
- */
 const transformDetails = (detailsHtml: string): string => {
   const openTagEnd = findTagEnd(detailsHtml, 1);
   if (openTagEnd === -1) {
@@ -274,11 +186,6 @@ const transformDetails = (detailsHtml: string): string => {
 
 /**
  * TypeTable の details 要素に id 属性を付けます。
- *
- * `type` の先頭に `[#example]` のように書くと、`example` が details 要素の id になります。
- * マーカーは表示される type からは取り除き、プロパティ名は id へのリンクにします。
- * リンクには `blume-type-table-details-link` クラスが付き、親要素のスタイルを引き継ぎます。
- * すでに id 属性を持つ details 要素の id は変更しません。
  *
  * @param html 変換する HTML です。
  * @returns 変換後の HTML です。
@@ -348,5 +255,6 @@ export const addTypeTableDetailsIds = (html: string): string => {
   }
 
   chunks.push(html.slice(cursor));
+
   return chunks.join("");
 };

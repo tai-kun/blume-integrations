@@ -1,38 +1,21 @@
-/**
- * HTML のタグです。
- */
+/* oxlint-disable unicorn/prefer-string-replace-all -- ES2020 ターゲットのため replace を使用します。 */
 export interface HtmlTag {
-  /**
-   * タグ名です。小文字に正規化します。
-   */
-  name: string;
-
-  /**
-   * タグ名より後ろの属性部分です。
-   */
   attributes: string;
+  name: string;
 }
 
-/**
- * 中身を HTML として解釈しない要素です。
- */
+export interface TagRange {
+  end: number;
+  start: number;
+}
+
 const RAW_TEXT_ELEMENTS: ReadonlySet<string> = new Set(["script", "style", "textarea", "title"]);
 
-/**
- * 中身を HTML として解釈しない要素かどうかを判定します。
- */
 export const isRawTextElement = (name: string): boolean => RAW_TEXT_ELEMENTS.has(name);
 
-/**
- * 正規表現の中で特別な意味を持つ文字をエスケープします。
- */
-export const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
-/**
- * 開始タグの終わり (`>`) を探します。
- *
- * 属性値の中にある `>` をタグの終わりと取り違えないように、引用符の中を読み飛ばします。
- */
 export const findTagEnd = (html: string, from: number): number => {
   let quote: string | undefined;
 
@@ -53,9 +36,6 @@ export const findTagEnd = (html: string, from: number): number => {
   return -1;
 };
 
-/**
- * 開始タグを読み取ります。
- */
 export const readTag = (html: string, start: number, end: number): HtmlTag | undefined => {
   const match = /^<\s*([^\s/>]+)/.exec(html.slice(start, end));
   if (!match?.[1]) {
@@ -68,14 +48,7 @@ export const readTag = (html: string, start: number, end: number): HtmlTag | und
   };
 };
 
-/**
- * 終了タグを探します。
- */
-export const findClosingTag = (
-  html: string,
-  name: string,
-  from: number,
-): { start: number; end: number } | undefined => {
+export const findClosingTag = (html: string, name: string, from: number): TagRange | undefined => {
   const pattern = new RegExp(`</\\s*${escapeRegExp(name)}\\s*>`, "gi");
   pattern.lastIndex = from;
   const match = pattern.exec(html);
@@ -85,18 +58,16 @@ export const findClosingTag = (
   }
 
   return {
-    start: match.index,
     end: match.index + match[0].length,
+    start: match.index,
   };
 };
 
-/**
- * 属性値を取得します。
- * 属性名の大文字と小文字は区別しません。
- */
 export const getAttribute = (attributes: string, name: string): string | undefined => {
   const pattern = new RegExp(
-    "(?:^|\\s)" + escapeRegExp(name) + "(?:\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>`]+)))?",
+    String.raw`(?:^|\s)` +
+      escapeRegExp(name) +
+      "(?:\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'=<>`]+)))?",
     "i",
   );
   const match = pattern.exec(attributes);
@@ -108,32 +79,23 @@ export const getAttribute = (attributes: string, name: string): string | undefin
   return match[1] ?? match[2] ?? match[3] ?? "";
 };
 
-/**
- * クラス属性に指定したクラスが含まれているかを判定します。
- */
 export const hasClass = (attributes: string, className: string): boolean =>
   (getAttribute(attributes, "class") ?? "").split(/\s+/).includes(className);
 
-/**
- * 名前付き HTML エンティティです。
- */
-const NAMED_ENTITIES: Readonly<Record<string, string>> = {
-  amp: "&",
-  apos: "'",
-  gt: ">",
-  lt: "<",
-  nbsp: "\u00a0",
-  quot: '"',
-};
+const NAMED_ENTITIES: ReadonlyMap<string, string> = new Map([
+  ["amp", "&"],
+  ["apos", "'"],
+  ["gt", ">"],
+  ["lt", "<"],
+  ["nbsp", "\u00a0"],
+  ["quot", '"'],
+]);
 
-/**
- * HTML エンティティをデコードします。
- */
 export const decodeHtmlEntities = (value: string): string =>
   value.replace(
     /&(?:#(\d+)|#x([\da-f]+)|([a-z][\da-z]+));/gi,
     (
-      entity,
+      entity: string,
       decimal: string | undefined,
       hexadecimal: string | undefined,
       named: string | undefined,
@@ -143,23 +105,16 @@ export const decodeHtmlEntities = (value: string): string =>
           decimal ?? hexadecimal ?? "",
           hexadecimal === undefined ? 10 : 16,
         );
-        if (Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff) {
+        if (Number.isInteger(codePoint) && codePoint >= 0 && codePoint <= 0x10_ff_ff) {
           return String.fromCodePoint(codePoint);
         }
 
         return entity;
       }
 
-      return NAMED_ENTITIES[(named ?? "").toLowerCase()] ?? entity;
+      return NAMED_ENTITIES.get((named ?? "").toLowerCase()) ?? entity;
     },
   );
 
-/**
- * HTML の属性値としてエスケープします。
- */
 export const escapeAttribute = (value: string): string =>
-  value
-    .replaceAll("&", "&amp;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;");
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

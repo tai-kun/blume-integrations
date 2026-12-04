@@ -8,20 +8,14 @@ export interface RedirectTarget {
    * 転送先のロケールコードです。
    */
   code: string;
-
-  /**
-   * 言語の表示名です。
-   *
-   * JavaScript が動かない環境で表示する転送先リンクのラベルに使います。
-   */
-  label: string;
-
   /**
    * サイトのルートからの転送先のパスです。
-   *
-   * デプロイ先のベースパスと Blume のベースパスを含みます。
    */
   href: string;
+  /**
+   * 言語の表示名です。
+   */
+  label: string;
 }
 
 /**
@@ -30,14 +24,10 @@ export interface RedirectTarget {
 export interface RedirectPathProps {
   /**
    * クライアント側で転送先の URL を組み立てるためのプレフィックスです。
-   *
-   * デフォルトのベースパスと Blume のベースパスを連結した値です。
    */
   basePath: string;
-
   /**
-   * 転送先の候補です。
-   * 設定順に並びます。
+   * 転送先の候補です。設定順に並びます。
    */
   targets: RedirectTarget[];
 }
@@ -48,8 +38,7 @@ export interface RedirectPathProps {
 export interface RedirectPath {
   params: {
     /**
-     * ベースパスを含むルートパラメーターです。
-     * 未定義の場合はデフォルトロケールのルートを表します。
+     * ベースパスを含むルートパラメーターです。未定義の場合はデフォルトロケールのルートを表します。
      */
     slug: string | undefined;
   };
@@ -64,39 +53,32 @@ export interface LocaleRedirect {
    * デフォルトロケールのコードです。
    */
   defaultLocale: string;
-
-  /**
-   * このページを配信しているロケールのコードです。
-   * 設定順に並び、デフォルトロケールを含みます。
-   */
-  locales: string[];
-
-  /**
-   * デフォルト以外のロケールの転送先です。
-   * キーはロケールコード、値はサイトのルートからのパスです。
-   */
-  targets: Record<string, string>;
-
   /**
    * 言語設定に合うロケールがなかった場合のロケールです。
    */
   fallbackLocale: string | null;
+  /**
+   * このページを配信しているロケールのコードです。設定順に並び、デフォルトロケールを含みます。
+   */
+  locales: string[];
+  /**
+   * デフォルト以外のロケールの転送先です。キーはロケールコード、値はサイトのルートからのパスです。
+   */
+  targets: Record<string, string>;
 }
 
-/**
- * ロケール付きのルートから、ロケールとロケールなしの URL の slug を取り出します。
- */
-const parseRoute = (
-  route: BlumeRoute,
-  data: BlumeData,
-): { locale: string; slug: string } | undefined => {
-  const { basePath, i18n } = data.config;
+interface ParsedRoute {
+  locale: string;
+  slug: string;
+}
+
+const parseRoute = (route: BlumeRoute, data: BlumeData): ParsedRoute | undefined => {
+  const { i18n, basePath } = data.config;
   if (!i18n) {
     return undefined;
   }
 
-  // サイドバー非表示のページにはリダイレクトページを作りません。
-  // `indexable` は検索の有効・無効にも左右されるため、判定には使いません。
+  // Blume の `indexable` は検索設定にも左右されるため、非表示判定には `hidden` を使用します。
   if (route.hidden || !i18n.locales.some((locale) => locale.code === route.locale)) {
     return undefined;
   }
@@ -106,29 +88,23 @@ const parseRoute = (
   }
 
   const segments = route.path.slice(basePath.length).split("/").filter(Boolean);
-  // デフォルトロケールは、プレフィックスを隠している場合は URL に現れません。
   const prefixed = !(route.locale === i18n.defaultLocale && i18n.hideDefaultLocalePrefix);
   if (prefixed) {
     if (segments[0] !== route.locale) {
       return undefined;
     }
+
     segments.shift();
   }
 
   return {
-    locale: route.locale,
     slug: segments.join("/"),
+    locale: route.locale,
   };
 };
 
-/**
- * サイトのデータごとに、同じページを配信しているロケールの一覧をキャッシュします。
- */
 const routesBySlugCache = new WeakMap<BlumeData, Map<string, Map<string, string>>>();
 
-/**
- * 同じページを配信しているロケールを slug ごとに集約します。
- */
 const collectRoutes = (data: BlumeData): Map<string, Map<string, string>> => {
   const cached = routesBySlugCache.get(data);
   if (cached !== undefined) {
@@ -149,46 +125,31 @@ const collectRoutes = (data: BlumeData): Map<string, Map<string, string>> => {
   }
 
   routesBySlugCache.set(data, routesBySlug);
+
   return routesBySlug;
 };
 
-/**
- * 末尾のスラッシュを除いたパスにします。
- * サイトのルートはそのまま `/` で表します。
- */
 const normalizePath = (path: string): string => (path === "/" ? path : path.replace(/\/+$/, ""));
 
-/**
- * デプロイ先のベースパスと Blume のベースパスを、末尾のスラッシュなしで連結します。
- */
 const getSiteBase = (data: BlumeData, deployBase: string): string =>
   `${deployBase.replace(/\/+$/, "")}${data.config.basePath}`;
 
-/**
- * サイトのルートからのパスを、ブラウザーで使える URL に変換します。
- */
 const toHref = (deployBase: string, path: string): string => {
   const base = deployBase.replace(/\/+$/, "");
+
   return path === "/" ? `${base}/` : `${base}${path}`;
 };
 
 /**
- * Blume が生成するデフォルトロケールの URL (`/rest`、`/version/rest`) を、プレフィックス付きの URL (`/locale/rest`、`/locale/version/rest`) から転送するリダイレクトページの一覧を作成します。
- *
- * Blume はデフォルトロケールのページをプレフィックスなしで配信します。このページは、古いリンクや手入力されたプレフィックス付きの URL を、正規のプレフィックスなしの URL へ転送します。
- *
- * - サイドバー非表示のページは対象外です。
- * - デフォルトロケールのプレフィックスを隠していない場合は、プレフィックス付きの URL が正規の URL なので作成しません。
+ * Blume が生成するデフォルトロケールの URL へ、プレフィックス付きの URL から転送するリダイレクトページの一覧を作成します。
  *
  * @param data Blume がビルド時に生成する、サイト全体のデータです。
  * @param deployBase デプロイ先のベースパスです。
- * Astro の `BASE_URL` (`deployment.base`) に対応し、URL の組み立てでは `data.config.basePath` の前に付きます。
  * @returns プレフィックス付きの URL ごとのリダイレクトページの定義です。
- * i18n が設定されていない場合は空の配列です。
  */
-export const getRedirectPaths = (data: BlumeData, deployBase: string = ""): RedirectPath[] => {
+export const getRedirectPaths = (data: BlumeData, deployBase = ""): RedirectPath[] => {
   const { i18n } = data.config;
-  if (!i18n || !i18n.hideDefaultLocalePrefix) {
+  if (!i18n?.hideDefaultLocalePrefix) {
     return [];
   }
 
@@ -202,23 +163,19 @@ export const getRedirectPaths = (data: BlumeData, deployBase: string = ""): Redi
       continue;
     }
 
-    // ルートパラメーターはデフォルトロケールの後に続きます。
-    // Blume のベースパスもパラメーターに含めることで、ベースパス付きでも URL が組み立てられます。
     const param = normalizePath(route.path).replace(/^\/+/, "") || undefined;
     redirects.push({
-      params: {
-        slug: param,
-      },
       props: {
-        basePath: siteBase,
         targets: [
           {
             code: i18n.defaultLocale,
-            label: localeLabels.get(i18n.defaultLocale) ?? i18n.defaultLocale,
             href: toHref(deployBase, route.path),
+            label: localeLabels.get(i18n.defaultLocale) ?? i18n.defaultLocale,
           },
         ],
+        basePath: siteBase,
       },
+      params: { slug: param },
     });
   }
 
@@ -228,19 +185,15 @@ export const getRedirectPaths = (data: BlumeData, deployBase: string = ""): Redi
 /**
  * デフォルトロケールのページを、訪問者の言語に合わせた URL へ転送するための情報を作成します。
  *
- * 言語スイッチャーが保存したロケールを優先し、次にブラウザーの言語設定を使います。
- * デフォルトロケール以外のページと、リダイレクトの必要がないページでは `undefined` を返します。
- *
  * @param data Blume がビルド時に生成する、サイト全体のデータです。
  * @param pathname デプロイ先のベースパスを除いた、現在のページのパスです。
  * @param deployBase デプロイ先のベースパスです。
- * @returns クライアント側の転送に使う情報です。
- * 転送先がない場合や、i18n が設定されていない場合は `undefined` です。
+ * @returns クライアント側の転送に使う情報です。転送先がない場合は `undefined` です。
  */
 export const getLocaleRedirect = (
   data: BlumeData,
   pathname: string,
-  deployBase: string = "",
+  deployBase = "",
 ): LocaleRedirect | undefined => {
   const { i18n } = data.config;
   if (!i18n) {
@@ -248,11 +201,14 @@ export const getLocaleRedirect = (
   }
 
   const path = normalizePath(pathname);
-  let current: { locale: string; slug: string; route: BlumeRoute } | undefined;
+  let current: (ParsedRoute & { route: BlumeRoute }) | undefined;
   for (const route of data.routes) {
     const parsed = parseRoute(route, data);
     if (parsed !== undefined && normalizePath(route.path) === path) {
-      current = { ...parsed, route };
+      current = {
+        ...parsed,
+        route,
+      };
       break;
     }
   }
@@ -271,36 +227,29 @@ export const getLocaleRedirect = (
   const targets: Record<string, string> = {};
   const locales: string[] = [];
   for (const locale of i18n.locales) {
-    const path = routesForPage.get(locale.code);
-    if (path === undefined) {
+    const targetPath = routesForPage.get(locale.code);
+    if (targetPath === undefined) {
       continue;
     }
 
     locales.push(locale.code);
     if (locale.code !== i18n.defaultLocale) {
-      targets[locale.code] = toHref(deployBase, path);
+      targets[locale.code] = toHref(deployBase, targetPath);
     }
   }
 
-  // デフォルトロケールしか配信していない場合は、転送する必要がありません。
   if (Object.keys(targets).length === 0) {
     return undefined;
   }
 
   return {
-    defaultLocale: i18n.defaultLocale,
-    fallbackLocale: i18n.fallbackLocale,
     locales,
     targets,
+    defaultLocale: i18n.defaultLocale,
+    fallbackLocale: i18n.fallbackLocale,
   };
 };
 
-/**
- * クライアント側で転送先のロケールを選ぶスクリプトの本体です。
- *
- * 言語スイッチャーが保存したロケールを優先し、次にブラウザーの言語設定を先頭から調べます。
- * どちらにも一致するロケールがない場合は、フォールバックロケール、`en`、配信しているロケールの先頭の順に選びます。
- */
 const LOCALE_REDIRECT_CLIENT = `(redirect) => {
   const findLocale = (language) => {
     const tag = language.toLowerCase();
@@ -356,9 +305,14 @@ const LOCALE_REDIRECT_CLIENT = `(redirect) => {
 
 /**
  * デフォルトロケールのページに挿入する、クライアント側の転送スクリプトを作成します。
+ *
+ * @param redirect 転送先情報です。
+ * @returns `<script>` タグ文字列です。
  */
 export const renderLocaleRedirectScript = (redirect: LocaleRedirect): string => {
-  // `</script>` などで HTML を壊さないように、`<` をエスケープします。
-  const data = JSON.stringify(redirect).replaceAll("<", "\\u003c");
-  return `<script data-locale-redirect>(${LOCALE_REDIRECT_CLIENT})(${data});</script>`;
+  // HTML パーサーが `</script>` を誤認識しないように `<` をエスケープします。
+  // oxlint-disable-next-line unicorn/prefer-string-replace-all -- ES2020 ターゲットのため replace を使用します。
+  const serialized = JSON.stringify(redirect).replace(/</g, String.raw`\u003c`);
+
+  return `<script data-locale-redirect>(${LOCALE_REDIRECT_CLIENT})(${serialized});</script>`;
 };

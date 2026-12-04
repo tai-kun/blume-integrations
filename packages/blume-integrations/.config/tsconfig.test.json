@@ -3,13 +3,12 @@
   "include": ["./global.d.ts", "../tests/**/*"],
   "exclude": ["../tests/**/*.client.test.ts", "../tests/**/*.server.test.ts"],
   "compilerOptions": {
-    "types": ["node", "vite/client"],
-    "lib": ["DOM", "ESNext"],
-    "jsx": "preserve",
+    "types": ["node", "vite-plus/client"],
+    "lib": ["DOM", "ES2020"],
     "noEmit": true,
     "target": "es2020",
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "erasableSyntaxOnly": true
   }
 }
