@@ -1,22 +1,17 @@
-import { defineConfig } from "vite-plus";
+import { mergeConfig, defineConfig } from "vite-plus";
 
-export default defineConfig({
-  pack: {
-    dts: {
-      generator: "oxc",
-      sourcemap: true,
+import { packConfig } from "../../../.config/vite.pkg.configs.ts";
+
+export default defineConfig(
+  mergeConfig(packConfig(import.meta.dirname), {
+    pack: {
+      deps: {
+        neverBundle: [/^node:/, "blume:data"],
+      },
+      entry: ["../src/**/*.ts", "!../src/types/**"],
+      platform: "neutral",
+      tsconfig: "tsconfig.pack.json",
+      unbundle: true,
     },
-    deps: {
-      neverBundle: [/^node:/, "blume:data"],
-    },
-    entry: ["../src/**/*.ts", "!../src/types/**"],
-    format: ["esm"],
-    outDir: "../dist",
-    target: "es2020",
-    platform: "neutral",
-    tsconfig: "tsconfig.build.json",
-    unbundle: true,
-    sourcemap: true,
-    fixedExtension: false,
-  },
-});
+  }),
+);

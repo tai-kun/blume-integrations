@@ -15,20 +15,20 @@ pnpm exec skills experimental_install
 pnpm exec playwright install --with-deps
 ```
 
-Node.js は 22.23.5 以上の 22 系、24.22.3 以上の 24 系、26.13.1 以上の 26 系、または 27 系以上が必要です（24 系を推奨）。
+Node.js は 22.24.0 以上の 22 系、24.24.0 以上の 24 系、26.15.0 以上の 26 系、または 27 系以上が必要です（24 系を推奨）。
 
 ## 開発
 
 ```sh
 mise run test:check   # ルートの検証
-mise test             # 全パッケージのテスト（test:check を含む）
+mise test             # 全パッケージのテスト（test:check・ビルドを含む）
 mise check            # コードの自動修正とワークスペースの整列
 mise update           # 依存関係・ツール・スキルの更新
 mise build            # 全パッケージのビルド
 mise web              # ドキュメントの開発サーバーを起動
 ```
 
-- カバレッジを取得する場合は、対象パッケージで `mise run test:coverage` を実行します。
+- カバレッジを取得する場合は、対象パッケージで `mise run test:coverage` を実行します。Node.js 向けは `coverage/node`、ブラウザー向けは `coverage/browser` に出力されます。
 
 ## リリース
 
