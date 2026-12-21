@@ -1,5 +1,6 @@
 ---
 import data from "blume:data";
+
 import { getRedirectPaths } from "./redirect-paths.js";
 import type { RedirectPathProps } from "./redirect-paths.js";
 
@@ -17,9 +18,9 @@ const target = targets[0];
 
 <html lang={target?.code ?? "en"}>
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="dark light">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
     <style is:inline>
       body {
         animation: show-content 1s step-end;
@@ -43,31 +44,30 @@ const target = targets[0];
         }
       </style>
     </noscript>
-    {
-      target && (
-        <script is:inline define:vars={{ href: target.href }}>
-          window.location.replace(
-            // oxlint-disable-next-line no-undef -- Astro の define:vars で注入される変数です。
-            href + window.location.search + window.location.hash,
-          );
-        </script>
-      )
-    }
+    {target && (
+      <script is:inline define:vars={{ href: target.href }}>
+        window.location.replace(
+          // oxlint-disable-next-line no-undef -- Astro の define:vars で注入される変数です。
+          href + window.location.search + window.location.hash,
+        );
+      </script>
+    )}
   </head>
 
   <body>
     <h1>Redirecting...</h1>
-    <p>If you are not redirected automatically, or if you are an AI agent or a client that does not run JavaScript, open this page:</p>
+    <p>
+      If you are not redirected automatically, or if you are an AI agent or a client that does not
+      run JavaScript, open this page:
+    </p>
     <ul>
-      {
-        targets.map((target) => (
-          <li>
-            <a href={target.href} hreflang={target.code} lang={target.code}>
-              {target.label}
-            </a>
-          </li>
-        ))
-      }
+      {targets.map((target) => (
+        <li>
+          <a href={target.href} hreflang={target.code} lang={target.code}>
+            {target.label}
+          </a>
+        </li>
+      ))}
     </ul>
   </body>
 </html>
