@@ -1,5 +1,19 @@
 # Changelog
 
+## @tai-kun/blume-integrations@0.0.3
+
+### ドキュメント
+
+- blume-integrations のスキルを追加 (#4) ([5d441e4](https://github.com/tai-kun/blume-integrations/commit/5d441e43201f7eeebc7be191453aa74fb9639cec))
+
+### その他
+
+- 依存関係とツール・スキルを更新 (#3) ([579c341](https://github.com/tai-kun/blume-integrations/commit/579c34191c3d34cc066417a87904761433ae1788))
+- 開発環境を最新テンプレート規約に合わせて更新 ([5c718ef](https://github.com/tai-kun/blume-integrations/commit/5c718ef4701ecede282d7104a9c0edb10df3c8c8))
+- 開発基盤を刷新し最新規約へ移行 (#1) ([fede698](https://github.com/tai-kun/blume-integrations/commit/fede6982f3f88dae1e40978ff2e4fc6527fb1604))
+
+**Full Changelog**: https://github.com/tai-kun/blume-integrations/compare/@tai-kun/blume-integrations@0.0.2...@tai-kun/blume-integrations@0.0.3
+
 ## @tai-kun/blume-integrations@0.0.2
 
 ### 新機能
