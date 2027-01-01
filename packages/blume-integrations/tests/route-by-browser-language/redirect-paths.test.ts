@@ -316,3 +316,52 @@ describe("renderLocaleRedirectScript", () => {
     expect(script.endsWith("</script>")).toBe(true);
   });
 });
+
+describe("境界ケースの正規化とフィルタリング", () => {
+  test("未知ロケール・basePath 外・プレフィックス不一致ルートを除外し多段スラッグを保持する", () => {
+    const data = createData({
+      routes: [
+        route("/docs", "ja"),
+        route("/docs/guides/intro", "ja"),
+        route("/docs/en/guides/intro", "en"),
+        route("/docs/fr/guides/intro", "fr"),
+        route("/other/guides/intro", "ja"),
+        route("/docs/wrong/guides/intro", "en"),
+      ],
+      basePath: "/docs",
+    });
+
+    const redirect = getLocaleRedirect(data, "/docs/guides/intro///", "/site///");
+    expect(redirect?.targets).toEqual({ en: "/site/docs/en/guides/intro" });
+
+    // 同一 data に対する 2 回目の参照でもキャッシュから同一結果を返す
+    const cached = getLocaleRedirect(data, "/docs/guides/intro", "/site///");
+    expect(cached?.targets).toEqual({ en: "/site/docs/en/guides/intro" });
+
+    const paths = getRedirectPaths(data, "/site///");
+    expect(paths.map((p) => p.params.slug)).toEqual(["docs", "docs/guides/intro"]);
+  });
+
+  test("ルートパス / や複数先頭・末尾スラッシュの deployBase を正規化する", () => {
+    const data = createData({
+      routes: [route("/", "ja"), route("/en", "en"), route("//nested///", "ja")],
+      basePath: "",
+    });
+
+    const paths = getRedirectPaths(data, "/app///");
+    expect(paths[0]?.params.slug).toBeUndefined();
+    expect(paths[0]?.props.targets[0]?.href).toBe("/app/");
+    expect(paths[1]?.params.slug).toBe("nested");
+  });
+
+  test("renderLocaleRedirectScript は複数の < をすべてエスケープする", () => {
+    const script = renderLocaleRedirectScript({
+      locales: ["ja", "en"],
+      targets: { en: "/en/<<a>><b>" },
+      defaultLocale: "ja",
+      fallbackLocale: "ja",
+    });
+
+    expect(script).toContain(String.raw`\u003c\u003ca>>\u003cb>`);
+  });
+});

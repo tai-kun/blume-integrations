@@ -150,6 +150,7 @@ describe("routeByBrowserLanguage", () => {
     const injectRoute = vi.fn<(route: { pattern: string; entrypoint: string }) => void>();
     const addMiddleware = vi.fn<(middleware: { entrypoint: string }) => void>();
     const integration = routeByBrowserLanguage();
+    expect(integration.name).toBe("blume-route-by-browser-language");
     const setup = integration.hooks["astro:config:setup"];
 
     // 実行
@@ -254,5 +255,40 @@ describe("inject-redirect middleware", () => {
 
     // 検証
     expect(response).toBe(original);
+  });
+});
+
+describe("routeByBrowserLanguage の設定名とベースパス境界", () => {
+  test("injectRoute に redirect.astro を登録する", async () => {
+    const injectRoute = vi.fn<(route: { pattern: string; entrypoint: string }) => void>();
+    const addMiddleware = vi.fn();
+    const integration = routeByBrowserLanguage();
+    await integration.hooks["astro:config:setup"]?.(
+      asSetupParams({
+        config: {
+          i18n: {
+            locales: ["ja", "en"],
+            routing: { prefixDefaultLocale: false },
+            defaultLocale: "ja",
+          },
+        },
+        injectRoute,
+        addMiddleware,
+      }),
+    );
+
+    expect(injectRoute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entrypoint: expect.stringMatching(/redirect\.astro$/),
+      }),
+    );
+  });
+
+  test("stripDeployBase が複数末尾スラッシュを正規化する", async () => {
+    const { stripDeployBase } =
+      await import("../../src/route-by-browser-language/inject-redirect.js");
+
+    expect(stripDeployBase("/docs/guide", "/docs///")).toBe("/guide");
+    expect(stripDeployBase("/guide", "///")).toBe("/guide");
   });
 });

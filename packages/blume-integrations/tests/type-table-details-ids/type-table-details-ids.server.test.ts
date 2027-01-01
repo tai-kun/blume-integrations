@@ -14,6 +14,7 @@ describe("typeTableDetailsIds", () => {
     await setup?.(asSetupParams({ addMiddleware }));
 
     // 検証
+    expect(integration.name).toBe("blume-type-table-details-ids");
     expect(setup).toBeDefined();
     expect(addMiddleware).toHaveBeenCalledWith(expect.objectContaining({ order: "post" }));
     const entrypoint = addMiddleware.mock.calls[0]?.[0]?.entrypoint;
