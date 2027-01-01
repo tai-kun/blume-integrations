@@ -1,9 +1,25 @@
 import { test, expect, describe } from "vite-plus/test";
 
-import { readTag, findTagEnd, getAttribute, decodeHtmlEntities } from "../../src/internal/html.js";
-import { insertBeforeHeadEnd, rewriteHtmlResponse } from "../../src/internal/response.js";
+import {
+  readTag,
+  hasClass,
+  findTagEnd,
+  escapeRegExp,
+  getAttribute,
+  escapeAttribute,
+  isRawTextElement,
+  decodeHtmlEntities,
+} from "../../src/internal/html.js";
+import {
+  isHtmlResponse,
+  insertBeforeHeadEnd,
+  rewriteHtmlResponse,
+} from "../../src/internal/response.js";
 import { createTypeTableDetailsIdsMiddleware } from "../../src/type-table-details-ids/middleware.js";
-import { addTypeTableDetailsIds } from "../../src/type-table-details-ids/transform.js";
+import {
+  addTypeTableDetailsIds,
+  TYPE_TABLE_DETAILS_LINK_CLASS,
+} from "../../src/type-table-details-ids/transform.js";
 import { invokeMiddleware } from "../_helpers.js";
 
 interface Row {
@@ -392,5 +408,115 @@ describe("createTypeTableDetailsIdsMiddleware", () => {
 
     // 検証
     expect(await response.text()).toBe('{"ok":true}');
+  });
+});
+
+describe("HTML ユーティリティとレスポンス変換の境界", () => {
+  test("isRawTextElement・escapeRegExp・findTagEnd・readTag・getAttribute・hasClass の境界", () => {
+    expect(isRawTextElement("style")).toBe(true);
+    expect(isRawTextElement("textarea")).toBe(true);
+    expect(isRawTextElement("title")).toBe(true);
+    expect(isRawTextElement("div")).toBe(false);
+
+    expect(escapeRegExp("a.b+c*")).toBe(String.raw`a\.b\+c\*`);
+    expect(findTagEnd("<div title='a>b'>", 1)).toBe(16);
+    expect(findTagEnd("<div title='unclosed", 1)).toBe(-1);
+    expect(readTag("prefix<div", 0, 10)).toBeUndefined();
+
+    expect(getAttribute(' DATA-ID="abc" ', "data-id")).toBe("abc");
+    expect(getAttribute(" open ", "open")).toBe("");
+    expect(hasClass('class="a   b"', "b")).toBe(true);
+    expect(hasClass("", "b")).toBe(false);
+  });
+
+  test("decodeHtmlEntities と escapeAttribute がすべてのエンティティと境界を処理する", () => {
+    expect(decodeHtmlEntities("&apos;&nbsp;&quot;&amp;&LT;&GT;")).toBe("'\u00a0\"&<>");
+    expect(decodeHtmlEntities("&#0;&#x10ffff;&#x110000;&unknown;")).toBe(
+      "\u0000\u{10ffff}&#x110000;&unknown;",
+    );
+    expect(escapeAttribute('a&b&"c""<d><e>>')).toBe(
+      "a&amp;b&amp;&quot;c&quot;&quot;&lt;d&gt;&lt;e&gt;&gt;",
+    );
+  });
+
+  test("isHtmlResponse・insertBeforeHeadEnd・rewriteHtmlResponse のエッジケース", async () => {
+    expect(isHtmlResponse(new Response("hi"))).toBe(false);
+    expect(isHtmlResponse(new Response("hi", { headers: { "content-type": "text/plain" } }))).toBe(
+      false,
+    );
+    expect(isHtmlResponse(new Response("hi", { headers: { "content-type": "text/html" } }))).toBe(
+      true,
+    );
+
+    expect(insertBeforeHeadEnd("<html><body>no head</body></html>", "<style/>")).toBe(
+      "<html><body>no head</body></html>",
+    );
+
+    const noBody204 = new Response(null, {
+      status: 204,
+      headers: { "content-type": "text/html" },
+    });
+    expect(await rewriteHtmlResponse(noBody204, () => "changed")).toBe(noBody204);
+
+    const noBody200 = new Response(null, {
+      status: 200,
+      headers: { "content-type": "text/html" },
+    });
+    expect(await rewriteHtmlResponse(noBody200, () => "changed")).toBe(noBody200);
+
+    const plain = new Response("hello", { headers: { "content-type": "text/plain" } });
+    expect(await rewriteHtmlResponse(plain, () => "changed")).toBe(plain);
+  });
+});
+
+describe("addTypeTableDetailsIds の大文字タグ・空白・コメント・未閉じタグ境界", () => {
+  test("大文字タグ・プロパティ名の前後空白・本文中の複数マーカーを正しく処理する", () => {
+    const html =
+      '<details class="group/tt">' +
+      "<SUMMARY><CODE>  myProp  </CODE> <CODE>[#prop-id] string</CODE></SUMMARY>" +
+      "<div><CODE>[#prop-id] first</CODE><A>[#prop-id] second</A></div>" +
+      "</details>";
+
+    const result = addTypeTableDetailsIds(html);
+
+    expect(result).toContain('<details class="group/tt" id="prop-id">');
+    expect(result).toContain(
+      `<code>  <a class="${TYPE_TABLE_DETAILS_LINK_CLASS}" href="#prop-id">myProp</a>  </code>`,
+    );
+    expect(result).toContain("<CODE>string</CODE>");
+    expect(result).toContain("<div><CODE>first</CODE><A>second</A></div>");
+  });
+
+  test("型セル先頭以外のマーカーは変換しない", () => {
+    const html =
+      '<details class="group/tt"><summary><code>name</code><code>string [#not-start]</code></summary></details>';
+    expect(addTypeTableDetailsIds(html)).toBe(html);
+  });
+
+  test("コメント内・raw text 要素内・非 details 要素・未閉じコメントや未閉じタグを安全に処理する", () => {
+    const ignored =
+      '<!-- <details class="group/tt"><summary><code>a</code><code>[#c1] T</code></summary></details> -->' +
+      '<style><details class="group/tt"><summary><code>b</code><code>[#c2] T</code></summary></details></style>' +
+      '<div class="group/tt"><summary><code>c</code><code>[#c3] T</code></summary></div>' +
+      '<details class="group/tt"><summary><code>ok</code><code>[#real] T</code></summary></details>' +
+      '<details class="group/tt"><summary><code>d</code><code>[#c4] T</code></summary>' +
+      "<!-- unclosed";
+
+    const result = addTypeTableDetailsIds(ignored);
+
+    expect(result).not.toContain('id="c1"');
+    expect(result).not.toContain('id="c2"');
+    expect(result).not.toContain('id="c3"');
+    expect(result).not.toContain('id="c4"');
+    expect(result).toContain('id="real"');
+    expect(result.endsWith("<!-- unclosed")).toBe(true);
+  });
+
+  test("未閉じタグで終わる HTML や group/tt を含まない HTML をそのまま返す", () => {
+    const noClass = "<div>plain</div>";
+    expect(addTypeTableDetailsIds(noClass)).toBe(noClass);
+
+    const unclosedTag = '<div class="group/tt" title="open';
+    expect(addTypeTableDetailsIds(unclosedTag)).toBe(unclosedTag);
   });
 });
